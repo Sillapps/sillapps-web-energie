@@ -1,0 +1,61 @@
+name: build
+
+# Prix du lendemain publiés vers 12 h 45-13 h (Bruxelles) : passages toutes les 30 min de 11 h 30 à 15 h UTC.
+# Changement de jour : 22 h 05 et 23 h 05 UTC (minuit à Bruxelles en été et en hiver).
+# Un passage sans prix manquant n'appelle pas l'API (voir needs_fetch dans build.py).
+on:
+  schedule:
+    - cron: "5 22,23 * * *"
+    - cron: "30 11 * * *"
+    - cron: "0,30 12-14 * * *"
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: python3 build.py
+
+      - name: Tests
+        run: python3 -m unittest
+
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if ! git diff --cached --quiet; then
+            git commit -m "data: prix au $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase
+            git push
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      # Échoue de façon visible si une zone est bloquée (licence) ou si les données ont plus de 48 h.
+      - name: Check data
+        run: python3 build.py --check
