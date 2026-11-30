@@ -197,9 +197,9 @@ def page_html(site, L, *, path, title, desc, body, alternates, crumbs, ld=(), na
     lds = "".join(jsonld(x) for x in ld)
     crumbs_html = ""
     if crumbs:
-        crumbs_html = '<nav class="crumbs" aria-label="breadcrumb"><ol>%s</ol></nav>' % "".join(
+        crumbs_html = '<div class="subbar"><nav class="crumbs" aria-label="breadcrumb"><ol>%s</ol></nav>%s</div>' % ("".join(
             ('<li><a href="%s">%s</a></li>' % (p, escape(n))) if i < len(crumbs) - 1 else
-            '<li aria-current="page">%s</li>' % escape(n) for i, (n, p) in enumerate(crumbs))
+            '<li aria-current="page">%s</li>' % escape(n) for i, (n, p) in enumerate(crumbs)), lang_switch(site, alternates))
     og_locale = (site["hreflang"].replace("-", "_") if site else "nl_NL")
     head = (
         '<!doctype html><html lang="%s" class="nojs"><head><meta charset="utf-8">'
@@ -223,6 +223,16 @@ def page_html(site, L, *, path, title, desc, body, alternates, crumbs, ld=(), na
             + footer_html(site, L) + (JS_BODY if 'data-t0' in main_attrs else "") + "</body></html>")
 
 
+def lang_switch(site, alternates):
+    if not site or site["cc"] != "BE":
+        return ""
+    alt = dict(alternates)
+    other = "fr-BE" if site["lang"] == "nl" else "nl-BE"
+    target = alt.get(other, SITE_BY_KEY["be-fr" if site["lang"] == "nl" else "be-nl"]["base"])
+    return '<a class="langsw" href="%s" hreflang="%s" lang="%s">%s</a>' % (
+        target, other, other[:2], "Français" if other == "fr-BE" else "Nederlands")
+
+
 def header_html(site, L, path, alternates, nav):
     if not site:
         return ('<header class="top"><div class="wrap"><a class="brand" href="/">energie.sillapps.com</a></div></header>')
@@ -232,13 +242,6 @@ def header_html(site, L, path, alternates, nav):
         cur = ' aria-current="true"' if s["cc"] == site["cc"] else ""
         countries.append('<a href="%s" hreflang="%s" title="%s"%s>%s</a>'
                          % (s["base"], s["hreflang"], escape(COUNTRY_NAMES[site["lang"]][cc]), cur, cc))
-    langsw = ""
-    if site["cc"] == "BE":
-        alt = dict(alternates)
-        other = "fr-BE" if site["lang"] == "nl" else "nl-BE"
-        target = alt.get(other, SITE_BY_KEY["be-fr" if site["lang"] == "nl" else "be-nl"]["base"])
-        langsw = '<a class="langsw" href="%s" hreflang="%s" lang="%s">%s</a>' % (
-            target, other, other[:2], "Français" if other == "fr-BE" else "Nederlands")
     tabs = ""
     if nav is not None:
         items = [("today", L["nav_today"]), ("tomorrow", L["nav_tomorrow"]), ("best", L["nav_best"]),
@@ -246,7 +249,7 @@ def header_html(site, L, path, alternates, nav):
         tabs = '<nav class="tabs" aria-label="%s"><div class="wrap">%s%s</div></nav>' % (
             escape(L["site_name"]),
             "".join('<a href="%s"%s>%s</a>' % (site_path(site, k), ' aria-current="page"' if k == nav else "",
-                                               escape(lbl)) for k, lbl in items), langsw)
+                                               escape(lbl)) for k, lbl in items), "")
     return ('<header class="top"><div class="wrap"><a class="brand" href="%s">%s<span>%s</span></a>'
             '<nav class="cc" aria-label="%s">%s</nav></div></header>%s'
             % (site["base"], escape(L["site_name"]), escape(site["country"]), escape(L["other_countries"]),

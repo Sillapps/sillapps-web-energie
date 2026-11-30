@@ -104,6 +104,11 @@ class Lang:
             return "%d. %s" % (d.day, self.month_name(d.month))
         return "%d %s" % (d.day, self.month_name(d.month))
 
+    def month_abbr(self, m):
+        if self.variant == "at" and m == 1:
+            return "Jän."
+        return MONTHS_ABBR[self.lang][m - 1]
+
     def date_abbr(self, d):
         ab = MONTHS_ABBR[self.lang][d.month - 1]
         if self.variant == "at" and d.month == 1:
@@ -149,6 +154,7 @@ TEXTS = {
         "nav_today": "Vandaag",
         "nav_tomorrow": "Morgen",
         "nav_best": "Beste tijd",
+        "best_crumb": "Beste tijd",
         "nav_months": "Per maand",
         "breadcrumb_home": "Landen",
         "unit": "ct/kWh",
@@ -204,7 +210,7 @@ TEXTS = {
         "col_today": "Vandaag",
         "quarters_summary": "Alle 96 kwartierprijzen",
         "pending_h": "Nog niet bekend",
-        "pending": "De prijzen voor morgen, {date}, komen rond 13:00. Deze pagina wordt daarna bijgewerkt, meestal binnen een uur.",
+        "pending": "De prijzen voor morgen, {date}, komen rond 13:00. Deze pagina toont ze meestal voor 14:30.",
         "pending_today": "Ter vergelijking: vandaag kost stroom gemiddeld {avg} ct/kWh, met het goedkoopste uur om {low}.",
         "missing_today": "De prijzen van vandaag zijn nog niet binnen. De laatste bekende dag is {date}.",
         "about_title": "Wat betekent deze prijs?",
@@ -291,7 +297,8 @@ TEXTS = {
         "site_name": "Prix de l'électricité par heure",
         "nav_today": "Aujourd'hui",
         "nav_tomorrow": "Demain",
-        "nav_best": "Meilleurs moments",
+        "nav_best": "Créneaux",
+        "best_crumb": "Meilleurs moments",
         "nav_months": "Par mois",
         "breadcrumb_home": "Pays",
         "unit": "ct/kWh",
@@ -347,7 +354,7 @@ TEXTS = {
         "col_today": "Aujourd'hui",
         "quarters_summary": "Les 96 prix par quart d'heure",
         "pending_h": "Pas encore connus",
-        "pending": "Les prix de demain, {date}, sont publiés vers 13:00. Cette page est mise à jour ensuite, en général dans l'heure.",
+        "pending": "Les prix de demain, {date}, sont publiés vers 13:00. Cette page les affiche en général avant 14:30.",
         "pending_today": "Pour comparer : aujourd'hui, l'électricité coûte en moyenne {avg} ct/kWh, et l'heure la moins chère commence à {low}.",
         "missing_today": "Les prix d'aujourd'hui ne sont pas encore arrivés. Le dernier jour connu est le {date}.",
         "about_title": "Que représente ce prix ?",
@@ -435,6 +442,7 @@ TEXTS = {
         "nav_today": "Heute",
         "nav_tomorrow": "Morgen",
         "nav_best": "Beste Zeit",
+        "best_crumb": "Beste Zeit",
         "nav_months": "Pro Monat",
         "breadcrumb_home": "Länder",
         "unit": "ct/kWh",
@@ -490,7 +498,7 @@ TEXTS = {
         "col_today": "Heute",
         "quarters_summary": "Alle 96 Viertelstundenpreise",
         "pending_h": "Noch nicht bekannt",
-        "pending": "Die Preise für morgen, {date}, kommen gegen 13:00 Uhr. Diese Seite wird danach aktualisiert, meist innerhalb einer Stunde.",
+        "pending": "Die Preise für morgen, {date}, kommen gegen 13:00 Uhr. Diese Seite zeigt sie meist vor 14:30 Uhr.",
         "pending_today": "Zum Vergleich: Heute kostet Strom im Schnitt {avg} ct/kWh, die günstigste Stunde beginnt um {low} Uhr.",
         "missing_today": "Die Preise für heute sind noch nicht da. Der letzte bekannte Tag ist der {date}.",
         "about_title": "Was bedeutet dieser Preis?",

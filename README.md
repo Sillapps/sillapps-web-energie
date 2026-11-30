@@ -71,6 +71,13 @@ Python 3.9 ou plus, bibliothèque standard seulement.
 - Données de plus de 48 h (dernier jour complet publié il y a plus de 48 h) : l'étape « Check data » échoue, GitHub envoie un e-mail d'échec.
 - Licence changée : voir plus haut, la zone n'est plus publiée et le workflow échoue.
 
+## Mise en ligne (à faire par la session principale)
+
+1. Créer le dépôt public `Sillapps/sillapps-web-energie` et pousser `main`.
+2. Settings > Pages : source « GitHub Actions », domaine personnalisé `energie.sillapps.com`, HTTPS forcé (le fichier `CNAME` est déjà écrit dans `_site/`).
+3. DNS : un enregistrement `CNAME` `energie` vers `sillapps.github.io`.
+4. Lancer le workflow une fois à la main (`workflow_dispatch`), puis ajouter la propriété à la Search Console et y déclarer `https://energie.sillapps.com/sitemap.xml`.
+
 ## Réglages dans le code
 
 - `ADS_ENABLED = False` (`energie/render.py`) : les 2 emplacements `<div class="ad-slot">` de chaque page existent mais sont masqués.

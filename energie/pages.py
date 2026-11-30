@@ -131,7 +131,7 @@ def page_day(ctx, site, kind):
     tiles.append(tile(L["tile_low"], L.num(ctv(lo["avg"])), escape(L.span(local(lo["t"], st.tz), local(lo["t"] + 3600, st.tz))), "lo"))
     tiles.append(tile(L["tile_high"], L.num(ctv(hi["avg"])), escape(L.span(local(hi["t"], st.tz), local(hi["t"] + 3600, st.tz))), "hi"))
 
-    best_link = '<a href="%s">%s</a>' % (site_path(site, "best"), escape(L["nav_best"]))
+    best_link = '<a href="%s">%s</a>' % (site_path(site, "best"), escape(L["link_best"]))
     ref_label = L["col_yesterday"] if kind == "today" else L["col_today"]
     links = []
     if kind == "today":
@@ -299,7 +299,7 @@ def page_best(ctx, site):
 
     title = L["best_title"].format(country=site["country"])
     desc = L["best_desc"].format(country=site["country_in"])
-    crumbs = crumbs_for(site, L, (L["nav_best"], path))
+    crumbs = crumbs_for(site, L, (L["best_crumb"], path))
     links = [(L["link_today"], site_path(site, "today"), None), (L["link_tomorrow"], site_path(site, "tomorrow"), None),
              (L["link_archive"], site_path(site, "archive"), None)]
     body = ('<div class="wrap"><h1>%s</h1><p class="sub">%s</p>%s<p class="lead">%s</p>'
@@ -455,8 +455,8 @@ def page_archive(ctx, site):
                        escape(L.date_abbr(mo.max_day.date)), L.num(ctv(mo.max_day.avg)),
                        L.hours_dec(mo.neg_quarters) if mo.neg_quarters else ""))
     vals = [ctv(mo.avg) for mo in mos]
-    ticks = [(i, L.month_name(mo.month)[:3] + ("" if mo.month != 1 and i else " %02d" % (mo.year % 100)))
-             for i, mo in enumerate(mos)]
+    ticks = [(i, L.month_abbr(mo.month) + ((" %02d" % (mo.year % 100)) if (mo.month == 1 or i == 0) else ""))
+             for i, mo in enumerate(mos) if (len(mos) - 1 - i) % 3 == 0]
     titles = ["%s  %s" % (L.month_year(*mo.key), L.num(ctv(mo.avg))) for mo in mos]
     chart = bar_chart(vals, ticks, L["archive_chart_aria"], fmt_axis(L), titles=titles)
     # comparaison des pays
