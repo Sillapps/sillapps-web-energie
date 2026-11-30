@@ -15,8 +15,18 @@ DOMAIN = "energie.sillapps.com"
 # ------------------------------------------------------------------ réglages
 
 # Publicité : tout est prêt mais éteint. À l'activation, voir le README.
-ADS_ENABLED = False
-ADS_HEAD_SNIPPET = ""  # le script AdSense ira ici, une seule fois pour tout le site
+ADS_ENABLED = True
+ADS_CLIENT = "ca-pub-9295141541441834"
+ADS_SLOT = "9361932696"  # bloc responsive créé dans AdSense
+ADS_TXT = "google.com, pub-9295141541441834, DIRECT, f08c47fec0942fa0\n"
+# Script AdSense, une seule fois dans le <head> de chaque page. Il charge aussi le message de consentement
+# RGPD certifié de Google (configuré dans AdSense) : pas de bandeau maison.
+ADS_HEAD_SNIPPET = ('<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" '
+                    'crossorigin="anonymous"></script>' % ADS_CLIENT)
+ADS_LABEL = {"nl": "Advertentie", "fr": "Publicité", "de": "Anzeige"}
+CONSENT_LABEL = {"nl": "Cookies beheren", "fr": "Gérer les cookies", "de": "Cookies verwalten"}
+CONSENT_JS = ("window.googlefc = window.googlefc || {}; googlefc.callbackQueue = googlefc.callbackQueue || []; "
+              "googlefc.callbackQueue.push(googlefc.showRevocationMessage);")
 
 # Lien d'affiliation fournisseur (pages DE et AT). Vide = rien n'est affiché.
 AFFILIATE = {
@@ -117,8 +127,23 @@ def cmp_words(L, diff):
     return L.num(abs(diff)), (L["lower"] if diff < 0 else L["higher"])
 
 
-def ad_slot(name):
-    return '<div class="ad-slot" data-slot="%s"></div>' % name
+def ad_slot(name, L=None):
+    """Emplacement publicitaire (2 au plus par page), hauteur minimale réservée en CSS."""
+    if not ADS_ENABLED:
+        return '<div class="ad-slot" data-slot="%s"></div>' % name
+    label = ADS_LABEL[L.lang] if L else "Advertentie"
+    return ('<div class="ad-slot" data-slot="%s"><p class="ad-label">%s</p>'
+            '<ins class="adsbygoogle" style="display:block" data-ad-client="%s" data-ad-slot="%s" '
+            'data-ad-format="auto" data-full-width-responsive="true"></ins>'
+            '<script>(adsbygoogle = window.adsbygoogle || []).push({});</script></div>'
+            % (name, escape(label), ADS_CLIENT, ADS_SLOT))
+
+
+def consent_button(lang):
+    if not ADS_ENABLED:
+        return ""
+    return ('<button type="button" class="consent" lang="%s" onclick="%s">%s</button>'
+            % (lang, escape(CONSENT_JS), escape(CONSENT_LABEL[lang])))
 
 
 def affiliate_box(site):
@@ -263,11 +288,11 @@ def footer_html(site, L):
     cc = '<a href="https://creativecommons.org/licenses/by/4.0/%s">CC BY 4.0</a>' % CC_DEED[site["lang"]]
     return ('<footer class="foot"><div class="wrap">'
             '<p>%s</p><p class="src">%s</p>'
-            '<p class="links"><a href="%s">%s</a><a href="%s">%s</a><a href="mailto:contact@sillapps.com">contact@sillapps.com</a></p>'
+            '<p class="links"><a href="%s">%s</a><a href="%s">%s</a>%s<a href="mailto:contact@sillapps.com">contact@sillapps.com</a></p>'
             '<p class="made">%s</p></div></footer>'
             % (escape(L["footer_indep"]),
                L["footer_source"].format(smard=SOURCE_LINKS["smard"], ec=SOURCE_LINKS["ec"], cc=cc),
-               lg["legal"], escape(L["legal_link"]), lg["privacy"], escape(L["privacy_link"]),
+               lg["legal"], escape(L["legal_link"]), lg["privacy"], escape(L["privacy_link"]), consent_button(L.lang),
                L["footer_made"].format(sillapps='<a href="https://sillapps.com/">Sillapps</a>')))
 
 
@@ -277,10 +302,11 @@ def footer_multi():
         L = Lang(lang)
         lg = LEGAL[lang]
         cc = '<a href="https://creativecommons.org/licenses/by/4.0/%s">CC BY 4.0</a>' % CC_DEED[lang]
-        rows.append('<div lang="%s"><p>%s</p><p class="src">%s</p><p class="links"><a href="%s">%s</a><a href="%s">%s</a></p></div>'
+        rows.append('<div lang="%s"><p>%s</p><p class="src">%s</p><p class="links"><a href="%s">%s</a><a href="%s">%s</a>%s</p></div>'
                     % (lang, escape(L["footer_indep"]),
                        L["footer_source"].format(smard=SOURCE_LINKS["smard"], ec=SOURCE_LINKS["ec"], cc=cc),
-                       lg["legal"], escape(L["legal_link"]), lg["privacy"], escape(L["privacy_link"])))
+                       lg["legal"], escape(L["legal_link"]), lg["privacy"], escape(L["privacy_link"]),
+                       consent_button(lang)))
     return ('<footer class="foot"><div class="wrap multi">%s<p class="links"><a href="mailto:contact@sillapps.com">contact@sillapps.com</a></p>'
             '<p class="made"><a href="https://sillapps.com/">Sillapps</a></p></div></footer>' % "".join(rows))
 

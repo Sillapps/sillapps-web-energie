@@ -153,11 +153,11 @@ def page_day(ctx, site, kind):
         '<section><h2>%s</h2>%s%s</section>%s%s%s'
         '<section class="about"><h2>%s</h2><p>%s</p><p>%s</p><p>%s</p></section>%s%s</div>'
         % (escape(h1), escape(L.date_long(target)), escape(site["country"]), escape(L["price_kind"]), stale,
-           "".join(tiles), escape(" ".join(s)), escape(upd), affiliate_box(site), ad_slot("top"),
+           "".join(tiles), escape(" ".join(s)), escape(upd), affiliate_box(site), ad_slot("top", L),
            escape(L["chart_title"]), day_chart(L, day, L.date_long(target)), legend(L, day.neg_quarters > 0),
            windows_table(L, day, best_link), hourly_table(L, day, ref, ref_label), quarters_table(L, day),
            escape(L["about_title"]), price_explain(site, L, target.year), escape(L["publish_explain"]),
-           escape(L["neg_explain"]), links_block(L, links), ad_slot("bottom")))
+           escape(L["neg_explain"]), links_block(L, links), ad_slot("bottom", L)))
     ld = [breadcrumb_ld(nav_crumb),
           dataset_ld(title, desc, path, target.isoformat(), site["country"])]
     attrs = data_attrs(day.t0, [ctv(p) for p in day.q], st.tz, kind)
@@ -180,7 +180,7 @@ def page_day_missing(ctx, site, L, kind, target, path, alts, crumbs, upd, month_
                  '<section><h2>%s</h2>%s%s</section>'
                  % (escape(L["pending_h"]), escape(L["pending"].format(date=L.date_long(target))),
                     escape(L["pending_today"].format(avg=L.num(ctv(tday.avg)), low=lo_t)), escape(upd),
-                    ad_slot("top"), escape(L.colon(L["nav_today"], L.date_long(today))),
+                    ad_slot("top", L), escape(L.colon(L["nav_today"], L.date_long(today))),
                     day_chart(L, tday, L.date_long(today)), legend(L, tday.neg_quarters > 0)))
         attrs = data_attrs(tday.t0, [ctv(p) for p in tday.q], st.tz, "today-ref")
     else:
@@ -198,7 +198,7 @@ def page_day_missing(ctx, site, L, kind, target, path, alts, crumbs, upd, month_
             '<section class="about"><h2>%s</h2><p>%s</p><p>%s</p></section>%s%s</div>'
             % (escape(L[kind + "_h1"]), escape(L.date_long(target)), escape(site["country"]), escape(L["price_kind"]),
                inner, escape(L["about_title"]), price_explain(site, L, target.year), escape(L["publish_explain"]),
-               links_block(L, links), ad_slot("bottom")))
+               links_block(L, links), ad_slot("bottom", L)))
     html = page_html(site, L, path=path, title=title, desc=desc, body=body, alternates=alts, crumbs=crumbs,
                      ld=[breadcrumb_ld(crumbs)], nav=kind, main_attrs=attrs)
     ctx.add(path, html, today)
@@ -308,10 +308,10 @@ def page_best(ctx, site):
             '<section><h2>%s</h2>%s%s</section>'
             '<section class="about"><h2>%s</h2><p>%s</p></section>%s%s</div>'
             % (escape(L["best_h1"]), sub, affiliate_box(site), escape(L["best_intro"]),
-               escape(L["windows_title"]), table, escape(L["day_title"]), day_html, ad_slot("top"), ev_html,
+               escape(L["windows_title"]), table, escape(L["day_title"]), day_html, ad_slot("top", L), ev_html,
                escape(L["hp_title"]), escape(L["hp_note"]), escape(L["hp_list"]), hp_items,
                escape(L["best_chart_title"] if d1 else L["chart_title"]), chart, legend(L, min(vals) < 0),
-               escape(L["about_title"]), price_explain(site, L, today.year), links_block(L, links), ad_slot("bottom")))
+               escape(L["about_title"]), price_explain(site, L, today.year), links_block(L, links), ad_slot("bottom", L)))
     attrs = data_attrs(t0, vals, tz, "best", ' data-w0="%s" data-w1="%s"' % (escape(w_today), escape(w_tomorrow)))
     html = page_html(site, L, path=path, title=title, desc=desc, body=body, alternates=alternates(ctx, "best"),
                      crumbs=crumbs, ld=[breadcrumb_ld(crumbs)], nav="best", main_attrs=attrs)
@@ -416,14 +416,14 @@ def page_month(ctx, site, mo, prev, nxt, year_ago):
             '<nav class="pager">%s</nav>'
             '<section class="about"><h2>%s</h2><p>%s</p></section>%s%s</div>'
             % (escape(L["month_h1"].format(month=mname)), escape(L["month_sub"].format(country=site["country"])),
-               "".join(tiles), escape(" ".join(s)), ad_slot("top"),
+               "".join(tiles), escape(" ".join(s)), ad_slot("top", L),
                escape(L["month_chart_title"]), chart_days, legend(L, any(v is not None and v < 0 for v in vals)),
                escape(L["profile_title"]), chart_prof, escape(pnote),
                escape(L["days_title"]), escape(L["col_date"]), escape(L["col_avg"]), escape(L["col_low_hour"]),
                escape(L["col_high_hour"]), ('<th class="n">%s</th>' % escape(L["col_neg_h"])) if mo.neg_quarters else "",
                "".join(rows), missing_html,
                csv_path, escape(L["csv_link"].format(month=mname)), "".join(nav_m),
-               escape(L["about_title"]), price_explain(site, L, y), links_block(L, links), ad_slot("bottom")))
+               escape(L["about_title"]), price_explain(site, L, y), links_block(L, links), ad_slot("bottom", L)))
     ld = [breadcrumb_ld(crumbs),
           dataset_ld(title, desc, path, "%s/%s" % (mo.days[0].date.isoformat(), last_day.isoformat()),
                      site["country"], csv_path)]
@@ -482,11 +482,11 @@ def page_archive(ctx, site):
             % (escape(L["archive_h1"]), escape(site["country"]), escape(L["price_kind"]),
                escape(L["archive_intro"].format(country=site["country_in"], first=L.month_year(*first.key),
                                                 last=L.month_year(*last.key))),
-               chart, legend(L, min(vals) < 0), ad_slot("top"),
+               chart, legend(L, min(vals) < 0), ad_slot("top", L),
                escape(L["col_month"]), escape(L["col_avg"]), escape(L["tile_low_day"]), escape(L["tile_high_day"]),
                escape(L["col_neg_h"]), "".join(rows),
                escape(L["countries_title"]), escape(L["countries_note"]), escape(L["col_month"]), head, "".join(crow),
-               escape(L["about_title"]), price_explain(site, L, last.year), ad_slot("bottom")))
+               escape(L["about_title"]), price_explain(site, L, last.year), ad_slot("bottom", L)))
     html = page_html(site, L, path=path, title=title, desc=desc, body=body, alternates=alternates(ctx, "archive"),
                      crumbs=crumbs, ld=[breadcrumb_ld(crumbs)], nav="archive")
     ctx.add(path, html, max(mo.days[-1].date for mo in mos))
@@ -549,8 +549,17 @@ We doen ons best, maar kunnen fouten of vertraging in de gegevens niet uitsluite
 <p>IBM Plex, onder de SIL Open Font License 1.1.</p>""",
         "privacy_title": "Privacy",
         "privacy_body": """
-<p>Deze site plaatst geen cookies, gebruikt geen trackers of statistiekdiensten en verzamelt geen persoonsgegevens.
-Er is geen formulier en geen account. Lettertypen en scripts komen van deze site zelf.</p>
+<h2>Advertenties van Google</h2>
+<p>Deze site toont advertenties van Google AdSense. Google en zijn partners kunnen cookies of andere identificatoren
+op je apparaat plaatsen en lezen om advertenties te tonen en te meten. Gepersonaliseerde advertenties zie je alleen als je
+daarvoor toestemming geeft in de melding van Google.</p>
+<p>Rechtsgrond: je toestemming (artikel 6, lid 1, onder a, AVG).</p>
+<p>Je kunt je keuze op elk moment intrekken of wijzigen met de knop „Cookies beheren” onderaan elke pagina.</p>
+<p>Hoe Google gegevens gebruikt op sites van partners:
+<a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</p>
+<h2>Wat deze site zelf doet</h2>
+<p>De site zelf verzamelt geen persoonsgegevens en gebruikt geen andere trackers of statistiekdiensten.
+Er is geen formulier en geen account.</p>
 <h2>Hosting</h2>
 <p>De site staat op GitHub Pages. GitHub registreert het IP-adres van bezoekers om de dienst te beveiligen en te laten
 werken. Zie de <a href="https://docs.github.com/nl/site-policy/privacy-policies/github-general-privacy-statement">privacyverklaring van GitHub</a>.</p>
@@ -584,8 +593,17 @@ Des erreurs ou des retards dans les données restent possibles.</p>
 <p>IBM Plex, sous licence SIL Open Font License 1.1.</p>""",
         "privacy_title": "Confidentialité",
         "privacy_body": """
-<p>Ce site ne dépose aucun cookie, n'utilise aucun traceur ni outil de statistiques et ne collecte aucune donnée
-personnelle. Il n'y a ni formulaire ni compte. Les polices et les scripts viennent de ce site.</p>
+<h2>Annonces Google</h2>
+<p>Ce site affiche des annonces Google AdSense. Google et ses partenaires peuvent déposer et lire des cookies ou d'autres
+identifiants sur l'appareil pour diffuser les annonces et en mesurer les résultats. Les annonces ne sont personnalisées
+qu'avec le consentement donné dans le message de Google.</p>
+<p>Base légale : le consentement (article 6, paragraphe 1, point a, du RGPD).</p>
+<p>Ce choix peut être retiré ou modifié à tout moment avec le bouton « Gérer les cookies » en bas de chaque page.</p>
+<p>Utilisation des données par Google sur les sites partenaires :
+<a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</p>
+<h2>Ce que fait le site lui-même</h2>
+<p>Le site lui-même ne collecte aucune donnée personnelle et n'utilise aucun autre traceur ni outil de statistiques.
+Il n'y a ni formulaire ni compte.</p>
 <h2>Hébergement</h2>
 <p>Le site est hébergé par GitHub Pages. GitHub enregistre l'adresse IP des visiteurs pour la sécurité et le bon
 fonctionnement du service. Voir la <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a>.</p>
@@ -619,8 +637,18 @@ Vertrag ab. Fehler oder Verzögerungen in den Daten sind möglich.</p>
 <p>IBM Plex, unter der SIL Open Font License 1.1.</p>""",
         "privacy_title": "Datenschutz",
         "privacy_body": """
-<p>Diese Seite setzt keine Cookies, nutzt keine Tracker oder Statistikdienste und erhebt keine personenbezogenen Daten.
-Es gibt kein Formular und kein Konto. Schriften und Skripte kommen von dieser Seite selbst.</p>
+<h2>Anzeigen von Google</h2>
+<p>Diese Seite zeigt Anzeigen von Google AdSense. Google und seine Partner können Cookies oder andere Kennungen auf deinem
+Gerät speichern und auslesen, um Anzeigen auszuliefern und ihre Wirkung zu messen. Personalisierte Anzeigen gibt es nur,
+wenn du im Hinweis von Google einwilligst.</p>
+<p>Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Für das Speichern und Auslesen von Informationen auf
+deinem Gerät gilt in Deutschland § 25 Abs. 1 TDDDG, in Österreich § 165 Abs. 3 TKG 2021.</p>
+<p>Du kannst deine Wahl jederzeit mit der Schaltfläche „Cookies verwalten“ unten auf jeder Seite widerrufen oder ändern.</p>
+<p>Wie Google Daten auf Partnerseiten nutzt:
+<a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</p>
+<h2>Was diese Seite selbst tut</h2>
+<p>Die Seite selbst erhebt keine personenbezogenen Daten und nutzt keine anderen Tracker oder Statistikdienste.
+Es gibt kein Formular und kein Konto.</p>
 <h2>Hosting</h2>
 <p>Die Seite liegt bei GitHub Pages. GitHub speichert die IP-Adresse der Besucher, um den Dienst zu sichern und zu
 betreiben. Siehe die <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>

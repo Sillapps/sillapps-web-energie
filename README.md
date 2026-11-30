@@ -80,17 +80,19 @@ Python 3.9 ou plus, bibliothèque standard seulement.
 
 ## Réglages dans le code
 
-- `ADS_ENABLED = False` (`energie/render.py`) : les 2 emplacements `<div class="ad-slot">` de chaque page existent mais sont masqués.
+- `ADS_ENABLED = True` (`energie/render.py`) : AdSense est actif (voir plus bas). `False` retire les annonces, le script et le bouton de consentement d'un coup.
 - `AFFILIATE` (`energie/render.py`) : lien d'affiliation fournisseur pour les pages DE et AT, vide aujourd'hui donc rien ne s'affiche. Mettre `url` et `name` pour l'activer (marqué « Anzeige », `rel="sponsored"`).
 - `ENERGY_TAX_NL` : taux néerlandais par année, à mettre à jour chaque 1er janvier depuis la Belastingdienst (sinon la phrase redevient générale, sans chiffre).
 
-## À faire le jour où AdSense est activé
+## AdSense (actif depuis le 30/11/2026)
 
-1. `ADS_ENABLED = True` et le script AdSense dans `ADS_HEAD_SNIPPET` (`energie/render.py`) : un seul endroit pour tout le site. Le CSS rend alors les emplacements visibles (hauteur minimale 280 px, pas de décalage).
-2. Mettre la ligne fournie par Google dans le `ads.txt` écrit par `write_site` (`build.py`).
-3. Ajouter une plateforme de consentement certifiée par Google (obligatoire pour les visiteurs de l'UE) et ne charger le script qu'après consentement.
-4. Réécrire les pages de confidentialité dans les 3 langues (cookies publicitaires, Google comme destinataire, droit d'opposition) et le pied de page (« pas de cookie » ne sera plus vrai).
-5. Vérifier que les pages restent sous 80 Ko et sans décalage de mise en page.
+- Éditeur `ca-pub-9295141541441834`, bloc d'annonces responsive `9361932696`. Constantes `ADS_CLIENT`, `ADS_SLOT`, `ADS_TXT` et `ADS_HEAD_SNIPPET` dans `energie/render.py`, un seul endroit pour tout le site.
+- Le script `adsbygoogle.js` est chargé une fois dans le `<head>` de chaque page. C'est la seule ressource tierce autorisée : les tests échouent pour tout autre script, style, image ou iframe externe.
+- 2 blocs au plus par page, seulement sur les pages de données (jour, demain, meilleurs moments, mois, historique) : un après le premier écran, un en bas. Aucun sur la racine, les pages légales et la 404. Chaque bloc a une mention discrète au-dessus (Advertentie, Publicité, Anzeige), un filet et 2,5 rem d'écart avec le contenu voisin, et une hauteur minimale réservée pour éviter le décalage : la largeur de l'écran plus la mention sur mobile (le bloc responsive pleine largeur y est carré), 310 px à partir de 640 px.
+- `ads.txt` à la racine du site : `google.com, pub-9295141541441834, DIRECT, f08c47fec0942fa0`.
+- Consentement : message RGPD certifié de Google, configuré dans AdSense et chargé par le même script. Pas de bandeau maison. Le pied de page de chaque page a un bouton (Cookies beheren, Gérer les cookies, Cookies verwalten) qui rouvre ce message avec `googlefc.showRevocationMessage`. Il est caché sans JavaScript, puisque les annonces aussi.
+- Confidentialité réécrite le 30/11/2026 dans les 3 langues : annonces Google, cookies et identifiants de Google et de ses partenaires, personnalisation seulement avec consentement (art. 6.1.a RGPD), § 25 Abs. 1 TDDDG pour l'Allemagne et § 165 Abs. 3 TKG 2021 pour l'Autriche (vérifiés sur gesetze-im-internet.de et ris.bka.gv.at), retrait du choix avec le bouton du pied de page, lien vers policies.google.com/technologies/partner-sites, aucun autre traceur côté site.
+- Si Google change l'éditeur, le bloc ou la ligne `ads.txt` : modifier les constantes, puis `python3 -m unittest` (les tests vérifient la ligne exacte de `ads.txt`).
 
 ## Maintenance mensuelle (10 minutes)
 

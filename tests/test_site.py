@@ -191,21 +191,60 @@ class FullSiteTest(unittest.TestCase):
             self.assertLess(len(html.encode("utf-8")), 80 * 1024, f)
             self.assertRegex(html, r"<title>[^<]{10,}</title>", f)
             self.assertIn("<h1>", html, f)
-            self.assertNotRegex(html, r"https?://(?!energie\.sillapps\.com|www\.smard\.de|www\.energy-charts\.info|"
-                                      r"creativecommons\.org|sillapps\.com|www\.belastingdienst\.nl|docs\.github\.com|"
-                                      r"www\.cnil\.fr|schema\.org|www\.sitemaps\.org)[^\"' <]*\.(js|css|woff2?)", f)
+            # une seule ressource tierce autorisée : le script AdSense (qui charge aussi le message de consentement)
+            for tag, attr in re.findall(r"<(script|link|img|iframe)\b([^>]*)>", html):
+                m = re.search(r'\b(?:src|href)="(https?:)?//([^/"]+)', attr)
+                if not m or tag == "link" and 'rel="alternate"' in attr or tag == "link" and 'rel="canonical"' in attr:
+                    continue
+                self.assertEqual(m.group(2), "pagead2.googlesyndication.com", "%s : %s externe" % (f, tag))
+            self.assertEqual(html.count("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"), 1, f)
+            head = html.split("</head>")[0]
+            self.assertIn("adsbygoogle.js?client=ca-pub-9295141541441834", head, f)
             if not f.endswith("404.html"):
                 self.assertIn('rel="canonical"', html, f)
                 self.assertIn('name="description" content="', html, f)
         css = os.path.getsize(os.path.join(self.out, "style.css"))
         self.assertLess(css, 20 * 1024)
 
-    def test_ad_slots_present_but_hidden(self):
-        html = self.read(os.path.join(self.out, "nl", "index.html"))
-        self.assertLessEqual(html.count('class="ad-slot"'), 2)
+    def test_ad_slots(self):
         css = self.read(os.path.join(self.out, "style.css"))
-        self.assertIn(".ad-slot{display:none", css)
-        self.assertNotIn("adsbygoogle", html)
+        self.assertIn(".ad-slot{display:block}", css)
+        self.assertRegex(css, r"\.ad-slot\{[^}]*min-height:")
+        labels = {"nl": "Advertentie", "fr": "Publicité", "de": "Anzeige"}
+        for f in self.files:
+            html = self.read(f)
+            n = html.count('class="adsbygoogle"')
+            self.assertLessEqual(n, 2, f)
+            self.assertEqual(n, html.count('class="ad-slot"'), f)
+            self.assertEqual(n, html.count("(adsbygoogle = window.adsbygoogle || []).push({});"), f)
+            if n:
+                self.assertIn('data-ad-slot="9361932696"', html, f)
+                lang = re.search(r'<html lang="(..)', html).group(1)
+                self.assertIn('<p class="ad-label">%s</p>' % labels[lang], html, f)
+        # pages de données : 2 blocs ; pages légales et racine : aucun
+        self.assertEqual(self.read(os.path.join(self.out, "nl", "index.html")).count('class="adsbygoogle"'), 2)
+        self.assertEqual(self.read(os.path.join(self.out, "de", "datenschutz", "index.html")).count('class="adsbygoogle"'), 0)
+
+    def test_ads_txt(self):
+        self.assertEqual(self.read(os.path.join(self.out, "ads.txt")),
+                         "google.com, pub-9295141541441834, DIRECT, f08c47fec0942fa0\n")
+
+    def test_consent_link_in_every_language(self):
+        labels = {"nl": "Cookies beheren", "fr": "Gérer les cookies", "de": "Cookies verwalten"}
+        call = "googlefc.callbackQueue.push(googlefc.showRevocationMessage)"
+        for f in self.files:
+            html = self.read(f)
+            self.assertIn(call, html, f)
+            self.assertIn('<button type="button" class="consent"', html, f)
+            lang = re.search(r'<html lang="([a-z]+)', html).group(1)
+            wanted = labels.values() if lang == "mul" else [labels[lang]]
+            for w in wanted:
+                self.assertIn(">%s</button>" % w, html, f)
+        for path, lang in (("nl/privacy", "nl"), ("be/fr/confidentialite", "fr"), ("de/datenschutz", "de")):
+            html = self.read(os.path.join(self.out, path, "index.html"))
+            self.assertIn("https://policies.google.com/technologies/partner-sites", html)
+            self.assertIn(labels[lang], html)
+            self.assertNotRegex(html.lower(), r"geen cookies|aucun cookie|keine cookies")
 
     def test_sitemap(self):
         tree = ET.parse(os.path.join(self.out, "sitemap.xml"))

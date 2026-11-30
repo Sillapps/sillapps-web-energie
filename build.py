@@ -175,9 +175,8 @@ def write_site(out, stores, state, now, data_dir=DATA_DIR):
     with open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write(sitemap(ctx.pages))
     if render.ADS_ENABLED:
-        # À l'activation d'AdSense : mettre ici la ligne fournie par Google.
         with open(os.path.join(out, "ads.txt"), "w") as f:
-            f.write("")
+            f.write(render.ADS_TXT)
     return ctx
 
 
