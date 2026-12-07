@@ -155,7 +155,9 @@ class FullSiteTest(unittest.TestCase):
         cls.out = os.path.join(cls.tmp, "_site")
         stores = build.load_stores()
         state = data.load_state(build.STATE_PATH)
-        last = max(max(s.days) for s in stores.values())
+        # last day known in every zone: DE and AT publish tomorrow's prices before NL and BE,
+        # so the latest day of one zone can be missing in another (07/12/2026, 13:05 UTC)
+        last = min(max(s.days) for s in stores.values())
         # midi le dernier jour complet connu : aujourd'hui et un historique existent
         cls.now = dt.datetime(last.year, last.month, last.day, 11, 0, tzinfo=UTC)
         cls.ctx = build.write_site(cls.out, stores, state, cls.now)
