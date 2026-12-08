@@ -63,10 +63,14 @@ SLUGS = {
     "fr": {"tomorrow": "demain/", "best": "meilleurs-moments/", "archive": "historique/"},
     "de": {"tomorrow": "morgen/", "best": "beste-zeit/", "archive": "verlauf/"},
 }
+# Pages par langue (pas par pays) : légal, confidentialité, guide, à propos
 LEGAL = {
-    "nl": {"legal": "/nl/colofon/", "privacy": "/nl/privacy/", "site": "nl"},
-    "fr": {"legal": "/be/fr/mentions-legales/", "privacy": "/be/fr/confidentialite/", "site": "be-fr"},
-    "de": {"legal": "/de/impressum/", "privacy": "/de/datenschutz/", "site": "de"},
+    "nl": {"legal": "/nl/colofon/", "privacy": "/nl/privacy/", "guide": "/nl/uitleg/", "about": "/nl/over-deze-site/",
+           "site": "nl"},
+    "fr": {"legal": "/be/fr/mentions-legales/", "privacy": "/be/fr/confidentialite/", "guide": "/be/fr/guide/",
+           "about": "/be/fr/a-propos/", "site": "be-fr"},
+    "de": {"legal": "/de/impressum/", "privacy": "/de/datenschutz/", "guide": "/de/ratgeber/",
+           "about": "/de/ueber-diese-seite/", "site": "de"},
 }
 COUNTRY_NAMES = {  # nom des autres pays dans la langue de la page
     "nl": {"NL": "Nederland", "BE": "België", "DE": "Duitsland", "AT": "Oostenrijk"},
@@ -288,12 +292,20 @@ def footer_html(site, L):
     cc = '<a href="https://creativecommons.org/licenses/by/4.0/%s">CC BY 4.0</a>' % CC_DEED[site["lang"]]
     return ('<footer class="foot"><div class="wrap">'
             '<p>%s</p><p class="src">%s</p>'
-            '<p class="links"><a href="%s">%s</a><a href="%s">%s</a>%s<a href="mailto:contact@sillapps.com">contact@sillapps.com</a></p>'
+            '<p class="links">%s<a href="%s">%s</a><a href="%s">%s</a>%s<a href="mailto:contact@sillapps.com">contact@sillapps.com</a></p>'
             '<p class="made">%s</p></div></footer>'
             % (escape(L["footer_indep"]),
-               L["footer_source"].format(smard=SOURCE_LINKS["smard"], ec=SOURCE_LINKS["ec"], cc=cc),
+               L["footer_source"].format(smard=SOURCE_LINKS["smard"], ec=SOURCE_LINKS["ec"], cc=cc), info_links(L.lang),
                lg["legal"], escape(L["legal_link"]), lg["privacy"], escape(L["privacy_link"]), consent_button(L.lang),
                L["footer_made"].format(sillapps='<a href="https://sillapps.com/">Sillapps</a>')))
+
+
+def info_links(lang):
+    """Liens vers le guide et la page « à propos » de la langue, en tête des liens du pied de page."""
+    L = Lang(lang)
+    lg = LEGAL[lang]
+    return '<a href="%s">%s</a><a href="%s">%s</a>' % (lg["guide"], escape(L["guide_link"]), lg["about"],
+                                                       escape(L["about_link"]))
 
 
 def footer_multi():
@@ -302,9 +314,10 @@ def footer_multi():
         L = Lang(lang)
         lg = LEGAL[lang]
         cc = '<a href="https://creativecommons.org/licenses/by/4.0/%s">CC BY 4.0</a>' % CC_DEED[lang]
-        rows.append('<div lang="%s"><p>%s</p><p class="src">%s</p><p class="links"><a href="%s">%s</a><a href="%s">%s</a>%s</p></div>'
+        rows.append('<div lang="%s"><p>%s</p><p class="src">%s</p><p class="links">%s<a href="%s">%s</a><a href="%s">%s</a>%s</p></div>'
                     % (lang, escape(L["footer_indep"]),
                        L["footer_source"].format(smard=SOURCE_LINKS["smard"], ec=SOURCE_LINKS["ec"], cc=cc),
+                       info_links(lang),
                        lg["legal"], escape(L["legal_link"]), lg["privacy"], escape(L["privacy_link"]),
                        consent_button(lang)))
     return ('<footer class="foot"><div class="wrap multi">%s<p class="links"><a href="mailto:contact@sillapps.com">contact@sillapps.com</a></p>'

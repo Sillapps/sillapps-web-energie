@@ -141,6 +141,8 @@ def write_site(out, stores, state, now, data_dir=DATA_DIR):
     for lang in ("nl", "fr", "de"):
         pages.page_legal(ctx, lang, "legal")
         pages.page_legal(ctx, lang, "privacy")
+        pages.page_info(ctx, lang, "guide")
+        pages.page_info(ctx, lang, "about")
     pages.page_404(ctx)
 
     if os.path.isdir(out):

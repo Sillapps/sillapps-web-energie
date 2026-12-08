@@ -8,6 +8,9 @@ from .data import QUARTER, local_midnight_utc
 MIN_DAY_COVERAGE = 0.95     # un jour compte s'il a au moins 95 % de ses quarts d'heure
 MIN_MONTH_DAYS = 7          # une page de mois n'existe qu'à partir de 7 jours complets
 WINDOW_HOURS = (1, 2, 3, 4)
+BAND_HOURS = 3             # bloc horaire « typique » le moins cher d'un mois ou des 30 derniers jours
+RECENT_DAYS = 30
+MIN_RECENT_DAYS = 20        # en dessous, pas de comparaison avec les 30 derniers jours
 
 
 def ct(eur_mwh):
@@ -134,14 +137,15 @@ def make_day(store, date):
     return d if d.complete else None
 
 
-class Month:
-    def __init__(self, year, month, days):
-        self.year = year
-        self.month = month
+class Period:
+    """Statistiques d'une suite de jours complets : un mois, les 30 derniers jours, 12 mois."""
+
+    def __init__(self, days):
         self.days = days  # liste de Day complets, triés
         q = [p for d in days for p in d.raw if p is not None]
         self.avg = sum(q) / len(q) if q else None
         self.neg_quarters = sum(d.neg_quarters for d in days)
+        self.neg_days = sum(1 for d in days if d.neg_quarters)
         self.min_day = min(days, key=lambda d: d.avg) if days else None
         self.max_day = max(days, key=lambda d: d.avg) if days else None
         # profil : moyenne par heure locale de la journée
@@ -152,6 +156,46 @@ class Month:
         self.profile = [(h, sum(v) / len(v)) for h, v in sorted(acc.items())]
         self.min_q = min(((d, d.min_q) for d in days), key=lambda x: x[1][1]) if days else None
         self.max_q = max(((d, d.max_q) for d in days), key=lambda x: x[1][1]) if days else None
+        # samedi et dimanche contre lundi à vendredi (jours fériés comptés comme jours de semaine)
+        we = [p for d in days if d.date.weekday() >= 5 for p in d.raw if p is not None]
+        wd = [p for d in days if d.date.weekday() < 5 for p in d.raw if p is not None]
+        self.weekend_avg = sum(we) / len(we) if we else None
+        self.weekday_avg = sum(wd) / len(wd) if wd else None
+
+    @property
+    def first(self):
+        return self.days[0].date if self.days else None
+
+    @property
+    def last(self):
+        return self.days[-1].date if self.days else None
+
+    def band(self, hours=BAND_HOURS, cheapest=True):
+        """Bloc de `hours` heures (sans passer minuit) le moins cher (ou le plus cher) du profil moyen.
+
+        Renvoie (heure de début, moyenne en EUR/MWh, jours dont l'heure la moins chère (ou la plus chère)
+        tombe dans le bloc), ou None.
+        """
+        prof = dict(self.profile)
+        best = None
+        for h in range(0, 24 - hours + 1):
+            if not all(x in prof for x in range(h, h + hours)):
+                continue
+            avg = sum(prof[x] for x in range(h, h + hours)) / hours
+            if best is None or (avg < best[1] - 1e-9 if cheapest else avg > best[1] + 1e-9):
+                best = (h, avg)
+        if best is None:
+            return None
+        key = "min_h" if cheapest else "max_h"
+        hits = sum(1 for d in self.days if best[0] <= getattr(d, key)["hour"] < best[0] + hours)
+        return best[0], best[1], hits
+
+
+class Month(Period):
+    def __init__(self, year, month, days):
+        self.year = year
+        self.month = month
+        super().__init__(days)
 
     @property
     def key(self):
@@ -162,13 +206,33 @@ class Month:
         return len(self.days) >= MIN_MONTH_DAYS
 
 
-def make_month(store, year, month, until=None):
+def make_month(store, year, month, until=None, day=None):
+    get = day or (lambda d: make_day(store, d))
     days = []
     d = dt.date(year, month, 1)
     while d.month == month:
         if until is None or d <= until:
-            day = make_day(store, d)
-            if day:
-                days.append(day)
+            x = get(d)
+            if x:
+                days.append(x)
         d += dt.timedelta(days=1)
     return Month(year, month, days)
+
+
+def make_period(store, start, end, day=None):
+    """Jours complets de `start` à `end` inclus. `day(date)` permet de réutiliser un cache."""
+    get = day or (lambda d: make_day(store, d))
+    days = []
+    d = start
+    while d <= end:
+        x = get(d)
+        if x:
+            days.append(x)
+        d += dt.timedelta(days=1)
+    return Period(days)
+
+
+def recent(store, today, day=None, n=RECENT_DAYS):
+    """Les `n` jours avant `today` (exclu). None s'il y a moins de MIN_RECENT_DAYS jours complets."""
+    p = make_period(store, today - dt.timedelta(days=n), today - dt.timedelta(days=1), day)
+    return p if len(p.days) >= MIN_RECENT_DAYS else None

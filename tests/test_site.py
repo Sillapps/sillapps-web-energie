@@ -88,6 +88,26 @@ class StatsTest(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class PeriodTest(unittest.TestCase):
+    def test_band_and_negative_days(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            st = data.Store(tmp, "NL")
+            st.merge(data.parse_response(load_fixture()))
+            days = [stats.make_day(st, dt.date(2026, 11, 28)), stats.make_day(st, dt.date(2026, 11, 29))]
+            per = stats.Period(days)
+            h, avg, hits = per.band(3)
+            prof = dict(per.profile)
+            self.assertAlmostEqual(avg, sum(prof[x] for x in range(h, h + 3)) / 3)
+            for k in range(0, 22):
+                self.assertGreaterEqual(sum(prof[x] for x in range(k, k + 3)) / 3, avg - 1e-9)
+            self.assertLessEqual(hits, 2)
+            self.assertEqual(per.neg_days, sum(1 for d in days if d.neg_quarters))
+            self.assertGreaterEqual(per.band(3, cheapest=False)[1], avg)
+        finally:
+            shutil.rmtree(tmp)
+
+
 class FixtureSiteTest(unittest.TestCase):
     """Petit site construit sur l'échantillon : 2 jours, pas assez pour une page de mois."""
 
@@ -277,6 +297,40 @@ class FullSiteTest(unittest.TestCase):
             for t in targets:
                 self.assertIn(t, alt, "%s -> %s" % (page, t))
                 self.assertIn(page, alt[t] | {t}, "%s pas réciproque avec %s" % (page, t))
+
+    def test_guide_and_about_pages(self):
+        pages = {"nl": ("/nl/uitleg/", "/nl/over-deze-site/"), "fr": ("/be/fr/guide/", "/be/fr/a-propos/"),
+                 "de": ("/de/ratgeber/", "/de/ueber-diese-seite/")}
+        sitemap = self.read(os.path.join(self.out, "sitemap.xml"))
+        for lang, (guide, about) in pages.items():
+            for p in (guide, about):
+                self.assertIn("<loc>https://energie.sillapps.com%s</loc>" % p, sitemap)
+            html = self.read(os.path.join(self.out, about.strip("/"), "index.html"))
+            self.assertIn("contact@sillapps.com", html)
+            self.assertIn("Maxime Silla Pellicer", html)
+            self.assertNotIn("Les Ulis", html)  # pas d'adresse postale sur la page « à propos »
+            self.assertIn("https://sillapps.com/%s.html" % ("impressum" if lang == "de" else "legal"), html)
+        # guide et « à propos » dans le pied de chaque page, dans sa langue
+        for f in self.files:
+            html = self.read(f)
+            lang = re.search(r'<html lang="([a-z]+)', html).group(1)
+            foot = html.split('<footer')[1]
+            for l2 in (pages if lang == "mul" else [lang]):
+                for p in pages[l2]:
+                    self.assertIn('href="%s"' % p, foot, f)
+        home = self.read(os.path.join(self.out, "index.html"))
+        for guide, _ in pages.values():
+            self.assertIn('href="%s"' % guide, home.split("<footer")[0])
+
+    def test_data_driven_text(self):
+        nl = self.read(os.path.join(self.out, "nl", "index.html"))
+        self.assertIn("De laatste 30 dagen", nl)
+        months = [p["path"] for p in self.ctx.pages if re.match(r"^/de/[a-z]+-\d{4}/$", p["path"])]
+        self.assertTrue(months)
+        for m in months:
+            html = self.read(os.path.join(self.out, m.strip("/"), "index.html"))
+            self.assertIn("am günstigsten", html, m)
+            self.assertIn("von Montag bis Freitag", html, m)
 
     def test_expected_page_types(self):
         paths = {p["path"] for p in self.ctx.pages}

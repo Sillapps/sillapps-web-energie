@@ -7,7 +7,8 @@ from . import stats
 from .charts import bar_chart
 from .data import QUARTER, ZONES
 from .i18n import Lang
-from .render import (SITES, SITE_BY_KEY, LEGAL, LEGAL_UPDATED, COUNTRY_NAMES, ad_slot, affiliate_box, breadcrumb_ld,
+from .prose import ABOUT, ABOUT_UPDATED, GUIDE, GUIDE_UPDATED, HOME_EXPLAIN
+from .render import (SITES, SITE_BY_KEY, LEGAL, LEGAL_UPDATED, COUNTRY_NAMES, ENERGY_TAX_NL, ad_slot, affiliate_box, breadcrumb_ld,
                      ctv, dataset_ld, day_chart, fmt_axis, hourly_table, lang_of, legend, links_block, local,
                      other_country_links, page_html, price_explain, quarters_table, site_path, tile, updated_text,
                      windows_table, cmp_words)
@@ -22,6 +23,21 @@ class Ctx:
         self.sites = [s for s in SITES if s["zone"] in zones_ok]
         self.pages = []  # dicts : path, html, lastmod (date ou None = hors sitemap)
         self._months = {}
+        self._days = {}
+        self._recent = {}
+
+    def day(self, zone, date):
+        """Jour complet (stats.Day) ou None, calculé une seule fois par build."""
+        k = (zone, date)
+        if k not in self._days:
+            self._days[k] = stats.make_day(self.stores[zone], date)
+        return self._days[k]
+
+    def recent(self, zone):
+        """Les 30 jours avant aujourd'hui (stats.Period), ou None si trop de trous."""
+        if zone not in self._recent:
+            self._recent[zone] = stats.recent(self.stores[zone], self.today(zone), lambda d: self.day(zone, d))
+        return self._recent[zone]
 
     def today(self, zone):
         return self.now.astimezone(ZoneInfo(ZONES[zone])).date()
@@ -36,7 +52,7 @@ class Ctx:
             today = self.today(zone)
             res = []
             for (y, m) in st.months():
-                mo = stats.make_month(st, y, m, until=today)
+                mo = stats.make_month(st, y, m, until=today, day=lambda d, z=zone: self.day(z, d))
                 if mo.publishable:
                     res.append(mo)
             self._months[zone] = res
@@ -72,6 +88,60 @@ def eur_span(L, x, cls):
 def data_attrs(day_or_t0, prices_ct, tz, kind, extra=""):
     return ('data-t0="%d" data-tz="%s" data-kind="%s" data-p="%s"%s'
             % (day_or_t0, tz, kind, " ".join("%.2f" % v for v in prices_ct), extra))
+
+
+def nb(text):
+    """Espace insécable avant « ct » : le chiffre et l'unité restent sur la même ligne."""
+    return text.replace(" ct", "\u00a0ct")
+
+
+def hh(h):
+    return "%02d:00" % h
+
+
+def band_sentences(L, period):
+    """Bloc de 3 heures le moins cher et le plus cher du profil moyen d'une période (mois, 30 jours)."""
+    out = []
+    lo = period.band()
+    hi = period.band(cheapest=False)
+    if lo:
+        out.append(L["band_low"].format(a=hh(lo[0]), b=hh(lo[0] + stats.BAND_HOURS), avg=L.num(ctv(lo[1])),
+                                        hits=lo[2], n=len(period.days)))
+    if hi:
+        out.append(L["band_high"].format(a=hh(hi[0]), b=hh(hi[0] + stats.BAND_HOURS), avg=L.num(ctv(hi[1]))))
+    return out
+
+
+def neg_sentence(L, period, key):
+    if not period.neg_quarters:
+        return L[key + "_none"]
+    return L[key].format(n=L.duration_quarters(period.neg_quarters), days=L.n_days(period.neg_days))
+
+
+def recent_short(L, kind, avg_ct, recent, prefix="recent_short_"):
+    """Une phrase : le jour comparé à la moyenne des 30 derniers jours.
+
+    prefix « recent_vs_ » : même phrase sans redonner la moyenne (elle vient d'être citée)."""
+    ref = ctv(recent.avg)
+    diff = avg_ct - ref
+    if L.num(abs(diff)) == L.num(0):
+        return L[prefix.replace("short", "same").replace("vs", "vs_same") + kind].format(avg=L.num(ref))
+    return L[prefix + kind].format(diff=L.num(abs(diff)), dir=L["cheaper"] if diff < 0 else L["dearer"],
+                                   avg=L.num(ref))
+
+
+def recent_section(L, avg_ct, recent):
+    """Section « les 30 derniers jours » de la page du jour : uniquement des chiffres tirés des données."""
+    n = len(recent.days)
+    s = [L["recent_avg"].format(start=L.date_short(recent.first), end=L.date_short(recent.last),
+                                avg=L.num(ctv(recent.avg)),
+                                gap=L["recent_gap"].format(n=n) if n < stats.RECENT_DAYS else ""),
+         recent_short(L, "today", avg_ct, recent, "recent_vs_"),
+         L["recent_days"].format(low=L.date_mid(recent.min_day.date), lowp=L.num(ctv(recent.min_day.avg)),
+                                 high=L.date_mid(recent.max_day.date), highp=L.num(ctv(recent.max_day.avg)))]
+    s += band_sentences(L, recent)
+    s.append(neg_sentence(L, recent, "recent_neg"))
+    return '<section class="recent"><h2>%s</h2><p>%s</p></section>' % (escape(L["recent_title"]), escape(nb(" ".join(s))))
 
 
 # ------------------------------------------------------------------ jour (aujourd'hui, demain)
@@ -122,6 +192,12 @@ def page_day(ctx, site, kind):
         first = next(i for i, p in enumerate(day.q) if p < 0)
         s.append(L["neg_sentence"].format(n=L.duration_quarters(day.neg_quarters), first=L.time(day.local(first))))
     s.append(L["spread"].format(spread=L.num(ctv(hi["avg"] - lo["avg"]))))
+    recent = ctx.recent(zone)
+    recent_html = ""
+    if recent and kind == "tomorrow":
+        s.append(recent_short(L, "tomorrow", avg, recent))
+    elif recent:
+        recent_html = recent_section(L, avg, recent)
 
     tiles = []
     if kind == "today":
@@ -142,6 +218,7 @@ def page_day(ctx, site, kind):
     if month_path:
         links.append((L["link_month"].format(month=month_path[1]), month_path[0], None))
     links.append((L["link_archive"], site_path(site, "archive"), None))
+    links.append((L["link_guide"], LEGAL[site["legal"]]["guide"], None))
     links += other_country_links(site, kind)
 
     stale = ""
@@ -150,12 +227,12 @@ def page_day(ctx, site, kind):
     body = (
         '<div class="wrap"><h1>%s</h1><p class="sub">%s · %s · %s</p>%s'
         '<div class="board">%s</div><p class="lead">%s</p><p class="upd">%s</p>%s%s'
-        '<section><h2>%s</h2>%s%s</section>%s%s%s'
+        '<section><h2>%s</h2>%s%s</section>%s%s%s%s'
         '<section class="about"><h2>%s</h2><p>%s</p><p>%s</p><p>%s</p></section>%s%s</div>'
         % (escape(h1), escape(L.date_long(target)), escape(site["country"]), escape(L["price_kind"]), stale,
            "".join(tiles), escape(" ".join(s)), escape(upd), affiliate_box(site), ad_slot("top", L),
            escape(L["chart_title"]), day_chart(L, day, L.date_long(target)), legend(L, day.neg_quarters > 0),
-           windows_table(L, day, best_link), hourly_table(L, day, ref, ref_label), quarters_table(L, day),
+           windows_table(L, day, best_link), hourly_table(L, day, ref, ref_label), quarters_table(L, day), recent_html,
            escape(L["about_title"]), price_explain(site, L, target.year), escape(L["publish_explain"]),
            escape(L["neg_explain"]), links_block(L, links), ad_slot("bottom", L)))
     ld = [breadcrumb_ld(nav_crumb),
@@ -344,11 +421,15 @@ def page_month(ctx, site, mo, prev, nxt, year_ago):
         dd, w = cmp_words(L, avg - ctv(prev.avg))
         s.append(L["month_cmp"].format(diff=dd, dir=w, other=L.month_year(*prev.key), ref=L.num(ctv(prev.avg))))
     if year_ago:
-        s.append(L["month_cmp_year"].format(other=L.month_year(*year_ago.key), ref=L.num(ctv(year_ago.avg))))
-    s.append(L["month_neg"].format(n=L.duration_quarters(mo.neg_quarters)) if mo.neg_quarters else L["month_neg_none"])
+        dy, wy = cmp_words(L, avg - ctv(year_ago.avg))
+        s.append(L["month_cmp_year"].format(other=L.month_year(*year_ago.key), ref=L.num(ctv(year_ago.avg)),
+                                            diff=dy, dir=wy))
+    facts = [neg_sentence(L, mo, "month_neg")]
     (dlo, (ilo, plo)), (dhi, (ihi, phi)) = mo.min_q, mo.max_q
-    s.append(L["month_extreme"].format(low=L.num(ctv(plo)) + " ct", lowd=L.date_short(dlo.date), lowt=L.time(dlo.local(ilo)),
-                                       high=L.num(ctv(phi)) + " ct", highd=L.date_short(dhi.date), hight=L.time(dhi.local(ihi))))
+    facts.append(L["month_extreme"].format(low=L.num(ctv(plo)) + " ct", lowd=L.date_short(dlo.date), lowt=L.time(dlo.local(ilo)),
+                                        high=L.num(ctv(phi)) + " ct", highd=L.date_short(dhi.date), hight=L.time(dhi.local(ihi))))
+    if mo.weekend_avg is not None and mo.weekday_avg is not None:
+        facts.append(L["month_weekend"].format(we=L.num(ctv(mo.weekend_avg)), wd=L.num(ctv(mo.weekday_avg))))
     tiles = [tile(L["tile_avg_month"], L.num(avg), escape(L["unit"])),
              tile(L["tile_low_day"], L.num(ctv(lo_d.avg)), escape(L.date_short(lo_d.date)), "lo"),
              tile(L["tile_high_day"], L.num(ctv(hi_d.avg)), escape(L.date_short(hi_d.date)), "hi"),
@@ -371,8 +452,9 @@ def page_month(ctx, site, mo, prev, nxt, year_ago):
                            height_class="short")
     plo = min(mo.profile, key=lambda x: x[1])
     phi_ = max(mo.profile, key=lambda x: x[1])
-    pnote = L["profile_note"].format(month=mname, low="%02d:00" % plo[0], lowp=L.num(ctv(plo[1])),
-                                     high="%02d:00" % phi_[0], highp=L.num(ctv(phi_[1])))
+    pnote = " ".join([L["profile_note"].format(month=mname, low="%02d:00" % plo[0], lowp=L.num(ctv(plo[1])),
+                                               high="%02d:00" % phi_[0], highp=L.num(ctv(phi_[1])))]
+                     + band_sentences(L, mo))
     # tableau des jours
     rows = []
     for d in reversed(mo.days):
@@ -407,18 +489,18 @@ def page_month(ctx, site, mo, prev, nxt, year_ago):
             links.append((L.colon(COUNTRY_NAMES[site["lang"]][s2["cc"]], L2["month_h1"].format(month=L2.month_year(y, m))),
                           site_path(s2, "month", mo.key), s2["hreflang"]))
     crumbs = crumbs_for(site, L, (L["nav_months"], site_path(site, "archive")), (mname, path))
-    body = ('<div class="wrap"><h1>%s</h1><p class="sub">%s</p><div class="board">%s</div><p class="lead">%s</p>%s'
+    body = ('<div class="wrap"><h1>%s</h1><p class="sub">%s</p><div class="board">%s</div><p class="lead">%s</p><p class="lead">%s</p>%s'
             '<section><h2>%s</h2>%s%s</section>'
-            '<section><h2>%s</h2>%s<p class="note">%s</p></section>'
+            '<section><h2>%s</h2>%s<p class="lead">%s</p></section>'
             '<section><h2>%s</h2><table class="t days"><thead><tr><th>%s</th><th class="n">%s</th><th class="n">%s</th>'
             '<th class="n">%s</th>%s</tr></thead><tbody>%s</tbody></table>%s'
             '<p class="csv"><a href="%s" download>%s</a></p></section>'
             '<nav class="pager">%s</nav>'
             '<section class="about"><h2>%s</h2><p>%s</p></section>%s%s</div>'
             % (escape(L["month_h1"].format(month=mname)), escape(L["month_sub"].format(country=site["country"])),
-               "".join(tiles), escape(" ".join(s)), ad_slot("top", L),
+               "".join(tiles), escape(" ".join(s)), escape(nb(" ".join(facts))), ad_slot("top", L),
                escape(L["month_chart_title"]), chart_days, legend(L, any(v is not None and v < 0 for v in vals)),
-               escape(L["profile_title"]), chart_prof, escape(pnote),
+               escape(L["profile_title"]), chart_prof, escape(nb(pnote)),
                escape(L["days_title"]), escape(L["col_date"]), escape(L["col_avg"]), escape(L["col_low_hour"]),
                escape(L["col_high_hour"]), ('<th class="n">%s</th>' % escape(L["col_neg_h"])) if mo.neg_quarters else "",
                "".join(rows), missing_html,
@@ -459,6 +541,17 @@ def page_archive(ctx, site):
              for i, mo in enumerate(mos) if (len(mos) - 1 - i) % 3 == 0]
     titles = ["%s  %s" % (L.month_year(*mo.key), L.num(ctv(mo.avg))) for mo in mos]
     chart = bar_chart(vals, ticks, L["archive_chart_aria"], fmt_axis(L), titles=titles)
+    # mois terminés seulement : le mois en cours n'est pas comparé
+    today = ctx.today(zone)
+    done = [mo for mo in mos if mo.key != (today.year, today.month)]
+    facts = ""
+    if len(done) >= 2:
+        lo_m = min(done, key=lambda mo: mo.avg)
+        hi_m = max(done, key=lambda mo: mo.avg)
+        facts = L["archive_facts"].format(
+            first=L.month_year(*done[0].key), last=L.month_year(*done[-1].key),
+            low=L.month_year(*lo_m.key), lowp=L.num(ctv(lo_m.avg)), high=L.month_year(*hi_m.key),
+            highp=L.num(ctv(hi_m.avg)), neg=L.duration_quarters(sum(mo.neg_quarters for mo in done)))
     # comparaison des pays
     zones = []
     for cc, zn in (("NL", "NL"), ("BE", "BE"), ("DE", "DE-LU"), ("AT", "AT")):
@@ -480,8 +573,8 @@ def page_archive(ctx, site):
             '<tbody>%s</tbody></table></section>'
             '<section class="about"><h2>%s</h2><p>%s</p></section>%s</div>'
             % (escape(L["archive_h1"]), escape(site["country"]), escape(L["price_kind"]),
-               escape(L["archive_intro"].format(country=site["country_in"], first=L.month_year(*first.key),
-                                                last=L.month_year(*last.key))),
+               escape(" ".join(x for x in (L["archive_intro"].format(
+                   country=site["country_in"], first=L.month_year(*first.key), last=L.month_year(*last.key)), facts) if x)),
                chart, legend(L, min(vals) < 0), ad_slot("top", L),
                escape(L["col_month"]), escape(L["col_avg"]), escape(L["tile_low_day"]), escape(L["tile_high_day"]),
                escape(L["col_neg_h"]), "".join(rows),
@@ -502,15 +595,39 @@ def page_home(ctx):
         st = ctx.stores[s["zone"]]
         today = ctx.today(s["zone"])
         lastmod = today
-        d0 = stats.make_day(st, today)
-        d1 = stats.make_day(st, today + dt.timedelta(days=1))
+        d0 = ctx.day(s["zone"], today)
+        d1 = ctx.day(s["zone"], today + dt.timedelta(days=1))
         lang_name = {"nl": "Nederlands", "fr": "Français", "de": "Deutsch"}[s["lang"]]
+        facts = []
+        for kind, d in (("today", d0), ("tomorrow", d1)):
+            if d is None:
+                continue  # demain pas encore publié : la colonne « Morgen » dit déjà vers quelle heure
+            facts.append(L["home_%s_hours" % kind].format(
+                low=L.span(local(d.min_h["t"], st.tz), local(d.min_h["t"] + 3600, st.tz)), lowp=L.num(ctv(d.min_h["avg"])),
+                high=L.span(local(d.max_h["t"], st.tz), local(d.max_h["t"] + 3600, st.tz)), highp=L.num(ctv(d.max_h["avg"]))))
+        recent = ctx.recent(s["zone"])
+        if d0 and recent:
+            facts.append(recent_short(L, "today", ctv(d0.avg), recent))
+        more = [(L["nav_tomorrow"], site_path(s, "tomorrow")), (L["nav_best"], site_path(s, "best"))]
+        if ctx.months(s["zone"]):
+            more.append((L["nav_months"], site_path(s, "archive")))
         rows.append(
-            '<li lang="%s"><a href="%s" hreflang="%s"><span class="cn">%s<small>%s</small></span>'
-            '<span class="pv"><small>%s</small>%s</span><span class="pv"><small>%s</small>%s</span></a></li>'
+            '<li lang="%s"><a class="row" href="%s" hreflang="%s"><span class="cn">%s<small>%s</small></span>'
+            '<span class="pv"><small>%s</small>%s</span><span class="pv"><small>%s</small>%s</span></a>'
+            '<p class="cx">%s</p><p class="lk">%s</p></li>'
             % (s["hreflang"], s["base"], s["hreflang"], escape(s["country"]), escape(lang_name),
                escape(L["nav_today"]), L.num(ctv(d0.avg)) if d0 else "", escape(L["nav_tomorrow"]),
-               L.num(ctv(d1.avg)) if d1 else '<span class="na">%s</span>' % escape(L["home_pending"])))
+               L.num(ctv(d1.avg)) if d1 else '<span class="na">%s</span>' % escape(L["home_pending"]),
+               escape(nb(" ".join(facts))),
+               "".join('<a href="%s">%s</a>' % (p, escape(t)) for t, p in more)))
+    explain = []
+    for lang in ("nl", "fr", "de"):
+        E = HOME_EXPLAIN[lang]
+        L = Lang(lang)
+        lg = LEGAL[lang]
+        explain.append('<section lang="%s"><h2>%s</h2>%s<p class="lk"><a href="%s">%s</a><a href="%s">%s</a></p></section>'
+                       % (lang, E["title"], E["body"], lg["guide"], escape(E["more"]), lg["about"],
+                          escape(L["about_link"])))
     title = "Stroomprijs, prix de l'électricité, Strompreis per uur: NL, BE, DE, AT"
     desc = ("Day-ahead stroomprijs per uur en per kwartier voor Nederland en België. Prix de l'électricité heure par "
             "heure en Belgique. Strompreis pro Stunde in Deutschland und Österreich.")
@@ -519,9 +636,75 @@ def page_home(ctx):
             ' · <span lang="de">Strompreis</span></h1>'
             '<p class="sub">Day-ahead, ct/kWh · <span lang="nl">gemiddelde van de dag</span> · '
             '<span lang="fr">moyenne du jour</span> · <span lang="de">Tagesmittel</span></p>'
-            '<ul class="countries">%s</ul></div>' % "".join(rows))
+            '<ul class="countries">%s</ul><div class="explain">%s</div></div>' % ("".join(rows), "".join(explain)))
     html = page_html(None, None, path="/", title=title, desc=desc, body=body, alternates=alts, crumbs=None)
     ctx.add("/", html, lastmod)
+
+
+# ------------------------------------------------------------------ guide et « à propos » (une page par langue)
+
+def year_facts(ctx, lang):
+    """Phrases sur les 12 derniers mois terminés, pour chaque zone publiée. Renvoie (première, dernière date, html)."""
+    L = Lang(lang)
+    ref = ctx.today("BE")
+    end = ref.replace(day=1) - dt.timedelta(days=1)          # dernier jour du mois écoulé
+    start = dt.date(end.year, 1, 1) if end.month == 12 else dt.date(end.year - 1, end.month + 1, 1)
+    paras = []
+    for cc, zone, key in (("NL", "NL", "nl"), ("BE", "BE", "be-fr" if lang == "fr" else "be-nl"),
+                          ("DE", "DE-LU", "de"), ("AT", "AT", "at")):
+        if zone not in ctx.zones_ok:
+            continue
+        per = stats.make_period(ctx.stores[zone], start, end, lambda d, z=zone: ctx.day(z, d))
+        if len(per.days) < 300:
+            continue
+        country = '<a href="%s">%s</a>' % (SITE_BY_KEY[key]["base"], escape(COUNTRY_NAMES[lang][cc]))
+        parts = [escape(L["year_line"].format(country="@@country@@", avg=L.num(ctv(per.avg)))).replace("@@country@@", country),
+                 escape(neg_sentence(L, per, "year_neg"))]
+        for season, months in (("winter", (12, 1, 2)), ("summer", (6, 7, 8))):
+            sub = stats.Period([d for d in per.days if d.date.month in months])
+            if len(sub.days) < 60:
+                continue
+            lo, hi = sub.band(), sub.band(cheapest=False)
+            parts.append(escape(L["year_" + season].format(
+                la=hh(lo[0]), lb=hh(lo[0] + stats.BAND_HOURS), lp=L.num(ctv(lo[1])),
+                ha=hh(hi[0]), hb=hh(hi[0] + stats.BAND_HOURS), hp=L.num(ctv(hi[1])))))
+        paras.append("<p>%s</p>" % nb(" ".join(parts)))
+    return start, end, "".join(paras)
+
+
+def page_info(ctx, lang, which):
+    """Guide ou page « à propos » d'une langue, reliés entre langues par hreflang comme les pages légales."""
+    lg = LEGAL[lang]
+    site = SITE_BY_KEY[lg["site"]]
+    L = lang_of(site)
+    T = (GUIDE if which == "guide" else ABOUT)[lang]
+    path = lg[which]
+    alts = [(x, LEGAL[x][which]) for x in ("nl", "fr", "de")]
+    crumbs = crumbs_for(site, L, (T["crumb"], path))
+    lastmod = ABOUT_UPDATED
+    if which == "guide":
+        tax = ""
+        year = ctx.today("NL").year
+        if T["tax"] and ENERGY_TAX_NL.get(year):
+            t = ENERGY_TAX_NL[year]
+            tax = T["tax"].format(eb=L.num(t["eur_kwh"] * 100, 3), year=year, url=escape(t["url"]))
+        start, end, facts = year_facts(ctx, lang)
+        data = ""
+        if facts:
+            data = ('<h2>%s</h2><p class="note">%s</p>%s'
+                    % (escape(T["year_title"]), escape(T["year_note"].format(first=L.month_year(start.year, start.month),
+                                                                             last=L.month_year(end.year, end.month))),
+                       facts))
+            lastmod = max(GUIDE_UPDATED, end)
+        else:
+            lastmod = GUIDE_UPDATED
+        body = ('<div class="wrap prose"><h1>%s</h1><p class="lead">%s</p>%s%s<p class="see">%s</p></div>'
+                % (escape(T["h1"]), escape(T["lead"]), T["body"].replace("{tax}", tax), data, T["see"]))
+    else:
+        body = '<div class="wrap prose"><h1>%s</h1>%s</div>' % (escape(T["h1"]), T["body"])
+    html = page_html(site, L, path=path, title=T["title"], desc=T["desc"], body=body, alternates=alts, crumbs=crumbs,
+                     ld=[breadcrumb_ld(crumbs)])
+    ctx.add(path, html, lastmod)
 
 
 # ------------------------------------------------------------------ légal

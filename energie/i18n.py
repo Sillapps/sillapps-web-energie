@@ -88,21 +88,25 @@ class Lang:
     def weekday(self, d):
         return WEEKDAYS[self.lang][d.weekday()]
 
+    def day_num(self, d):
+        """numéro du jour : « 1er » en français"""
+        return "1er" if self.lang == "fr" and d.day == 1 else str(d.day)
+
     def date_long(self, d):
         if self.lang == "de":
             return "%s, %d. %s %d" % (self.weekday(d), d.day, self.month_name(d.month), d.year)
-        return "%s %d %s %d" % (self.weekday(d), d.day, self.month_name(d.month), d.year)
+        return "%s %s %s %d" % (self.weekday(d), self.day_num(d), self.month_name(d.month), d.year)
 
     def date_mid(self, d):
         """jour et mois, sans l'année"""
         if self.lang == "de":
             return "%s, %d. %s" % (self.weekday(d), d.day, self.month_name(d.month))
-        return "%s %d %s" % (self.weekday(d), d.day, self.month_name(d.month))
+        return "%s %s %s" % (self.weekday(d), self.day_num(d), self.month_name(d.month))
 
     def date_short(self, d):
         if self.lang == "de":
             return "%d. %s" % (d.day, self.month_name(d.month))
-        return "%d %s" % (d.day, self.month_name(d.month))
+        return "%s %s" % (self.day_num(d), self.month_name(d.month))
 
     def month_abbr(self, m):
         if self.variant == "at" and m == 1:
@@ -141,6 +145,11 @@ class Lang:
         if self.lang == "fr":
             return ("%d h" % h) if not m else ("%d h %02d" % (h, m) if h else "%d min" % m)
         return ("%d Std." % h) if not m else ("%d Std. %d Min." % (h, m) if h else "%d Min." % m)
+
+    def n_days(self, n):
+        """« 3 dagen », « 3 jours », « 3 Tagen » (allemand au datif : « an 3 Tagen »)"""
+        one, many = {"nl": ("dag", "dagen"), "fr": ("jour", "jours"), "de": ("Tag", "Tagen")}[self.lang]
+        return "%d %s" % (n, one if n == 1 else many)
 
     def hours_label(self, h):
         return self.t["hours_n"].format(n=h) if h != 1 else self.t["hour_1"]
@@ -223,8 +232,36 @@ TEXTS = {
         "month_intro_past": "In {month} kostte stroom gemiddeld {avg} ct/kWh. De goedkoopste dag was {low} ({lowp} ct), de duurste {high} ({highp} ct).",
         "month_intro_current": "Tot en met {until} kost stroom in {month} gemiddeld {avg} ct/kWh. De goedkoopste dag tot nu toe was {low} ({lowp} ct), de duurste {high} ({highp} ct).",
         "month_cmp": "Dat is {diff} ct {dir} dan in {other} ({ref} ct).",
-        "month_cmp_year": "Een jaar eerder, in {other}, was het {ref} ct.",
-        "month_neg": "In totaal was de prijs {n} negatief.",
+        "month_cmp_year": "Vergeleken met {other}, een jaar eerder ({ref} ct), is dat {diff} ct {dir}.",
+        "month_neg": "In totaal was de prijs {n} negatief, verspreid over {days}.",
+        "month_weekend": "Op zaterdag en zondag kostte stroom gemiddeld {we} ct, van maandag tot en met vrijdag {wd} ct.",
+        "band_low": "Gemiddeld was stroom het goedkoopst tussen {a} en {b} ({avg} ct). Op {hits} van de {n} dagen viel het goedkoopste uur in dat blok.",
+        "band_high": "Het duurst was het gemiddeld tussen {a} en {b} ({avg} ct).",
+        "recent_title": "De laatste 30 dagen",
+        "recent_avg": "Van {start} tot en met {end} kostte stroom gemiddeld {avg} ct/kWh{gap}.",
+        "recent_gap": " ({n} dagen met volledige gegevens)",
+        "recent_short_today": "Vandaag is stroom {diff} ct {dir} dan het gemiddelde van de laatste 30 dagen ({avg} ct).",
+        "recent_short_tomorrow": "Morgen is stroom {diff} ct {dir} dan het gemiddelde van de laatste 30 dagen ({avg} ct).",
+        "recent_same_today": "Vandaag kost stroom ongeveer evenveel als gemiddeld in de laatste 30 dagen ({avg} ct).",
+        "recent_same_tomorrow": "Morgen kost stroom ongeveer evenveel als gemiddeld in de laatste 30 dagen ({avg} ct).",
+        "recent_vs_today": "Vandaag is stroom {diff} ct {dir} dan dat gemiddelde.",
+        "recent_vs_same_today": "Vandaag kost stroom ongeveer evenveel.",
+        "recent_neg": "In die periode was de prijs {n} negatief, op {days}.",
+        "recent_neg_none": "In die periode was er geen enkel kwartier met een negatieve prijs.",
+        "recent_days": "De goedkoopste dag was {low} ({lowp} ct), de duurste {high} ({highp} ct).",
+        "cheaper": "goedkoper",
+        "dearer": "duurder",
+        "archive_facts": "Van {first} tot en met {last} was {low} de goedkoopste maand ({lowp} ct) en {high} de duurste ({highp} ct). In die maanden was de prijs in totaal {neg} negatief.",
+        "home_today_hours": "Vandaag: goedkoopste uur {low} ({lowp} ct), duurste uur {high} ({highp} ct).",
+        "home_tomorrow_hours": "Morgen: goedkoopste uur {low} ({lowp} ct), duurste uur {high} ({highp} ct).",
+        "year_line": "{country}: gemiddeld {avg} ct/kWh.",
+        "year_winter": "Van december tot en met februari was stroom gemiddeld het goedkoopst tussen {la} en {lb} ({lp} ct) en het duurst tussen {ha} en {hb} ({hp} ct).",
+        "year_summer": "Van juni tot en met augustus was het goedkoopste blok {la} tot {lb} ({lp} ct) en het duurste {ha} tot {hb} ({hp} ct).",
+        "year_neg": "De prijs was {n} negatief, op {days}.",
+        "year_neg_none": "Er was geen enkel kwartier met een negatieve prijs.",
+        "guide_link": "Uitleg",
+        "about_link": "Over deze site",
+        "link_guide": "uitleg: zo werkt de day-aheadprijs",
         "month_neg_none": "Er was geen enkel kwartier met een negatieve prijs.",
         "month_extreme": "Het laagste kwartier was {low} op {lowd} om {lowt}, het hoogste {high} op {highd} om {hight}.",
         "month_missing": "Geen volledige gegevens voor: {days}.",
@@ -367,8 +404,36 @@ TEXTS = {
         "month_intro_past": "En {month}, l'électricité a coûté en moyenne {avg} ct/kWh. Le jour le moins cher était le {low} ({lowp} ct), le plus cher le {high} ({highp} ct).",
         "month_intro_current": "Jusqu'au {until}, l'électricité coûte en moyenne {avg} ct/kWh en {month}. Le jour le moins cher jusqu'ici était le {low} ({lowp} ct), le plus cher le {high} ({highp} ct).",
         "month_cmp": "C'est {diff} ct de {dir} qu'en {other} ({ref} ct).",
-        "month_cmp_year": "Un an plus tôt, en {other}, c'était {ref} ct.",
-        "month_neg": "Au total, le prix a été négatif pendant {n}.",
+        "month_cmp_year": "Par rapport à {other}, un an plus tôt ({ref} ct), c'est {diff} ct de {dir}.",
+        "month_neg": "Au total, le prix a été négatif pendant {n}, sur {days}.",
+        "month_weekend": "Le samedi et le dimanche, l'électricité a coûté en moyenne {we} ct, du lundi au vendredi {wd} ct.",
+        "band_low": "En moyenne, l'électricité était la moins chère entre {a} et {b} ({avg} ct). Sur {n} jours, l'heure la moins chère est tombée {hits} fois dans ce créneau.",
+        "band_high": "Le créneau le plus cher était en moyenne entre {a} et {b} ({avg} ct).",
+        "recent_title": "Les 30 derniers jours",
+        "recent_avg": "Du {start} au {end}, l'électricité a coûté en moyenne {avg} ct/kWh{gap}.",
+        "recent_gap": " ({n} jours aux données complètes)",
+        "recent_short_today": "Aujourd'hui, l'électricité est {diff} ct {dir} que la moyenne des 30 derniers jours ({avg} ct).",
+        "recent_short_tomorrow": "Demain, l'électricité sera {diff} ct {dir} que la moyenne des 30 derniers jours ({avg} ct).",
+        "recent_same_today": "Aujourd'hui, l'électricité coûte à peu près autant qu'en moyenne sur les 30 derniers jours ({avg} ct).",
+        "recent_same_tomorrow": "Demain, l'électricité coûtera à peu près autant qu'en moyenne sur les 30 derniers jours ({avg} ct).",
+        "recent_vs_today": "Aujourd'hui, l'électricité est {diff} ct {dir} que cette moyenne.",
+        "recent_vs_same_today": "Aujourd'hui, l'électricité coûte à peu près autant.",
+        "recent_neg": "Sur cette période, le prix a été négatif pendant {n}, sur {days}.",
+        "recent_neg_none": "Sur cette période, aucun quart d'heure n'a eu de prix négatif.",
+        "recent_days": "Le jour le moins cher était le {low} ({lowp} ct), le plus cher le {high} ({highp} ct).",
+        "cheaper": "moins chère",
+        "dearer": "plus chère",
+        "archive_facts": "De {first} à {last}, le mois le moins cher a été {low} ({lowp} ct) et le plus cher {high} ({highp} ct). Sur ces mois, le prix a été négatif pendant {neg} au total.",
+        "home_today_hours": "Aujourd'hui : heure la moins chère {low} ({lowp} ct), la plus chère {high} ({highp} ct).",
+        "home_tomorrow_hours": "Demain : heure la moins chère {low} ({lowp} ct), la plus chère {high} ({highp} ct).",
+        "year_line": "{country}\u00a0: {avg} ct/kWh en moyenne.",
+        "year_winter": "De décembre à février, l'électricité était en moyenne la moins chère entre {la} et {lb} ({lp} ct) et la plus chère entre {ha} et {hb} ({hp} ct).",
+        "year_summer": "De juin à août, le créneau le moins cher était {la} à {lb} ({lp} ct) et le plus cher {ha} à {hb} ({hp} ct).",
+        "year_neg": "Le prix a été négatif pendant {n}, sur {days}.",
+        "year_neg_none": "Aucun quart d'heure n'a eu de prix négatif.",
+        "guide_link": "Guide",
+        "about_link": "À propos",
+        "link_guide": "guide : comment fonctionne le prix day-ahead",
         "month_neg_none": "Aucun quart d'heure n'a eu de prix négatif.",
         "month_extreme": "Le quart d'heure le plus bas était {low} le {lowd} à {lowt}, le plus haut {high} le {highd} à {hight}.",
         "month_missing": "Données incomplètes pour : {days}.",
@@ -511,8 +576,36 @@ TEXTS = {
         "month_intro_past": "Im {month} kostete Strom im Schnitt {avg} ct/kWh. Der günstigste Tag war der {low} ({lowp} ct), der teuerste der {high} ({highp} ct).",
         "month_intro_current": "Bis zum {until} kostet Strom im {month} im Schnitt {avg} ct/kWh. Der günstigste Tag bisher war der {low} ({lowp} ct), der teuerste der {high} ({highp} ct).",
         "month_cmp": "Das sind {diff} ct {dir} als im {other} ({ref} ct).",
-        "month_cmp_year": "Ein Jahr davor, im {other}, waren es {ref} ct.",
-        "month_neg": "Insgesamt war der Preis {n} lang negativ.",
+        "month_cmp_year": "Gegenüber {other}, ein Jahr davor ({ref} ct), sind das {diff} ct {dir}.",
+        "month_neg": "Insgesamt war der Preis {n} lang negativ, an {days}.",
+        "month_weekend": "An Samstagen und Sonntagen kostete Strom im Schnitt {we} ct, von Montag bis Freitag {wd} ct.",
+        "band_low": "Im Schnitt war Strom zwischen {a} und {b} Uhr am günstigsten ({avg} ct). An {hits} von {n} Tagen lag die günstigste Stunde in diesem Block.",
+        "band_high": "Am teuersten war es im Schnitt zwischen {a} und {b} Uhr ({avg} ct).",
+        "recent_title": "Die letzten 30 Tage",
+        "recent_avg": "Vom {start} bis zum {end} kostete Strom im Schnitt {avg} ct/kWh{gap}.",
+        "recent_gap": " ({n} Tage mit vollständigen Daten)",
+        "recent_short_today": "Heute ist Strom {diff} ct {dir} als im Schnitt der letzten 30 Tage ({avg} ct).",
+        "recent_short_tomorrow": "Morgen ist Strom {diff} ct {dir} als im Schnitt der letzten 30 Tage ({avg} ct).",
+        "recent_same_today": "Heute kostet Strom etwa so viel wie im Schnitt der letzten 30 Tage ({avg} ct).",
+        "recent_same_tomorrow": "Morgen kostet Strom etwa so viel wie im Schnitt der letzten 30 Tage ({avg} ct).",
+        "recent_vs_today": "Heute ist Strom {diff} ct {dir} als dieser Schnitt.",
+        "recent_vs_same_today": "Heute kostet Strom etwa gleich viel.",
+        "recent_neg": "In diesem Zeitraum war der Preis {n} lang negativ, an {days}.",
+        "recent_neg_none": "In diesem Zeitraum hatte keine Viertelstunde einen negativen Preis.",
+        "recent_days": "Der günstigste Tag war der {low} ({lowp} ct), der teuerste der {high} ({highp} ct).",
+        "cheaper": "günstiger",
+        "dearer": "teurer",
+        "archive_facts": "Von {first} bis {last} war {low} der günstigste Monat ({lowp} ct) und {high} der teuerste ({highp} ct). In diesen Monaten war der Preis insgesamt {neg} lang negativ.",
+        "home_today_hours": "Heute: günstigste Stunde {low} ({lowp} ct), teuerste {high} ({highp} ct).",
+        "home_tomorrow_hours": "Morgen: günstigste Stunde {low} ({lowp} ct), teuerste {high} ({highp} ct).",
+        "year_line": "{country}: im Schnitt {avg} ct/kWh.",
+        "year_winter": "Von Dezember bis Februar war Strom im Schnitt zwischen {la} und {lb} Uhr am günstigsten ({lp} ct) und zwischen {ha} und {hb} Uhr am teuersten ({hp} ct).",
+        "year_summer": "Von Juni bis August war der günstigste Block {la} bis {lb} Uhr ({lp} ct), der teuerste {ha} bis {hb} Uhr ({hp} ct).",
+        "year_neg": "Der Preis war {n} lang negativ, an {days}.",
+        "year_neg_none": "Keine Viertelstunde hatte einen negativen Preis.",
+        "guide_link": "Ratgeber",
+        "about_link": "Über diese Seite",
+        "link_guide": "Ratgeber: so funktioniert der Day-Ahead-Preis",
         "month_neg_none": "Keine einzige Viertelstunde hatte einen negativen Preis.",
         "month_extreme": "Die günstigste Viertelstunde lag bei {low} am {lowd} um {lowt}, die teuerste bei {high} am {highd} um {hight}.",
         "month_missing": "Keine vollständigen Daten für: {days}.",
